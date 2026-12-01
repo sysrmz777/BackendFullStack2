@@ -1,0 +1,124 @@
+server:
+  port: ${PORT:9090}
+
+jwt:
+  secret: ${JWT_SECRET:493358340235739058340598340598340598340598340598}
+
+spring:
+  application:
+    name: api-gateway
+
+  cloud:
+    gateway:
+      default-filters:
+        - DedupeResponseHeader=Access-Control-Allow-Credentials Access-Control-Allow-Origin, RETAIN_UNIQUE
+      globalcors:
+        add-to-simple-url-handler-mapping: true
+        cors-configurations:
+          '[/**]':
+            allowedOrigins:
+              - "http://localhost:5173"
+              - "http://127.0.0.1:5173"
+              - "http://localhost:3000"
+              - "${FRONTEND_URL:http://localhost:5173}"
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - PATCH
+              - DELETE
+              - OPTIONS
+            allowedHeaders:
+              - "*"
+            allowCredentials: true
+            maxAge: 3600
+
+      discovery:
+        locator:
+          enabled: false
+
+      routes:
+        # --- SWAGGER / OPENAPI DOCS ---
+        - id: docs-auth
+          uri: ${SERVICE_AUTH_URL:http://localhost:9000}
+          predicates:
+            - Path=/api/v1/auth/v3/api-docs
+
+        - id: docs-productos
+          uri: ${SERVICE_PRODUCTOS_URL:http://localhost:9003}
+          predicates:
+            - Path=/api/v1/productos/v3/api-docs
+
+        - id: docs-carrito
+          uri: ${SERVICE_CARRITO_URL:http://localhost:9007}
+          predicates:
+            - Path=/api/v1/carrito/v3/api-docs
+
+        - id: docs-ventas
+          uri: ${SERVICE_VENTAS_URL:http://localhost:9006}
+          predicates:
+            - Path=/api/v1/ventas/v3/api-docs
+
+        # --- AUTENTICACIÓN, ROLES Y USUARIOS ---
+        - id: autenticar-service
+          uri: ${SERVICE_AUTH_URL:http://localhost:9000}
+          predicates:
+            - Path=/api/v1/auth/**
+
+        - id: roles-service
+          uri: ${SERVICE_AUTH_URL:http://localhost:9000}
+          predicates:
+            - Path=/api/v1/roles/**
+          filters:
+            - AuthenticationFilter
+
+        - id: usuarios-service
+          uri: ${SERVICE_AUTH_URL:http://localhost:9000}
+          predicates:
+            - Path=/api/v1/usuarios/**
+          filters:
+            - AuthenticationFilter
+
+        # --- PRODUCTOS Y CATEGORÍAS ---
+        - id: productos-service
+          uri: ${SERVICE_PRODUCTOS_URL:http://localhost:9003}
+          predicates:
+            - Path=/api/v1/productos/**, /api/v1/categorias/**
+          filters:
+            - AuthenticationFilter
+
+        # --- CARRITO DE COMPRAS (MySQL db_carrito) ---
+        - id: carrito-service
+          uri: ${SERVICE_CARRITO_URL:http://localhost:9007}
+          predicates:
+            - Path=/api/v1/carrito/**
+          filters:
+            - AuthenticationFilter
+
+        # --- VENTAS Y BOLETAS (MySQL db_ventas) ---
+        - id: ventas-service
+          uri: ${SERVICE_VENTAS_URL:http://localhost:9006}
+          predicates:
+            - Path=/api/v1/ventas/**
+          filters:
+            - AuthenticationFilter
+
+eureka:
+  client:
+    enabled: false
+
+springdoc:
+  swagger-ui:
+    urls:
+      - name: "Servicio Autenticación y Usuarios"
+        url: /api/v1/auth/v3/api-docs
+      - name: "Servicio Productos y Categorías"
+        url: /api/v1/productos/v3/api-docs
+      - name: "Servicio Carrito"
+        url: /api/v1/carrito/v3/api-docs
+      - name: "Servicio Ventas y Boletas"
+        url: /api/v1/ventas/v3/api-docs
+
+logging:
+  level:
+    org.springframework.cloud.gateway: INFO
